@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buck 变换器参数计算器</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #273449;
+    --border: #334155;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #0284c7;
+    --green: #4ade80;
+    --yellow: #fbbf24;
+    --red: #f87171;
+    --purple: #c084fc;
+    --orange: #fb923c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 20px;
+  }
+
+  .container { max-width: 1100px; margin: 0 auto; }
+
+  header {
+    text-align: center;
+    padding: 32px 20px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 28px;
+  }
+  header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p {
+    color: var(--text2);
+    margin-top: 6px;
+    font-size: 14px;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  /* ── Input Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+  }
+  .panel h2 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent);
+  }
+  .panel h2 .icon { font-size: 18px; }
+
+  .field { margin-bottom: 14px; }
+  .field label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--text2);
+    margin-bottom: 4px;
+  }
+  .field label .unit { color: var(--text2); font-weight: 400; }
+  .field input, .field select {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    font-size: 14px;
+    font-family: inherit;
+    transition: border-color 0.2s;
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(56,189,248,0.15);
+  }
+  .field input.error { border-color: var(--red); }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .btn {
+    width: 100%;
+    padding: 11px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+    margin-top: 6px;
+  }
+  .btn-calc {
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    color: #fff;
+  }
+  .btn-calc:hover { opacity: 0.9; transform: translateY(-1px); }
+  .btn-reset {
+    background: var(--surface2);
+    color: var(--text2);
+    border: 1px solid var(--border);
+    margin-top: 8px;
+  }
+  .btn-reset:hover { color: var(--text); }
+
+  /* Preset buttons */
+  .presets {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .presets button {
+    padding: 4px 10px;
+    font-size: 11px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text2);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .presets button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* ── Results Panel ── */
+  .results { display: flex; flex-direction: column; gap: 20px; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 12px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-body { padding: 16px 18px; }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+  }
+  .result-item {
+    background: var(--surface2);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .result-item .val {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .result-item .lbl {
+    font-size: 11px;
+    color: var(--text2);
+    margin-top: 2px;
+  }
+  .result-item.warn .val { color: var(--yellow); }
+  .result-item.good .val { color: var(--green); }
+
+  /* Detail rows */
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    font-size: 13px;
+  }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-row .key { color: var(--text2); }
+  .detail-row .val-detail { font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  /* Highlight callout */
+  .callout {
+    background: rgba(56,189,248,0.08);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--accent);
+  }
+
+  /* Schematic */
+  .schematic {
+    display: flex;
+    justify-content: center;
+    padding: 16px 0;
+    overflow-x: auto;
+  }
+  .schematic svg { max-width: 100%; }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text2);
+  }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+  /* Responsive */
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .result-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  }
+
+  @media print {
+    body { background: #fff; color: #000; }
+    .panel, .card { border: 1px solid #ccc; box-shadow: none; }
+    .btn, .presets { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>⚡ Buck 降压变换器 — 参数计算器</h1>
+    <p>功率级设计 · 器件选型 · 损耗估算 · 补偿网络 · 一键计算</p>
+  </header>
+
+  <div class="layout">
+
+    <!-- ── LEFT: Inputs ── -->
+    <div class="panel" id="inputPanel">
+      <h2><span class="icon">⚙️</span> 设计规格输入</h2>
+
+      <div class="presets">
+        <button onclick="loadPreset('12v5v2a')">12V→5V/2A</button>
+        <button onclick="loadPreset('24v12v3a')">24V→12V/3A</button>
+        <button onclick="loadPreset('48v5v5a')">48V→5V/5A</button>
+        <button onclick="loadPreset('28v3v3_1a')">28V→3.3V/1A</button>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>输入电压 Vin<span class="unit">V</span></label>
+          <input type="number" id="vin" value="24" step="0.1" min="1">
+        </div>
+        <div class="field">
+          <label>输出电压 Vout<span class="unit">V</span></label>
+          <input type="number" id="vout" value="5" step="0.01" min="0.1">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>最大输出电流 Iout<span class="unit">A</span></label>
+          <input type="number" id="iout" value="3" step="0.1" min="0.01">
+        </div>
+        <div class="field">
+          <label>开关频率 fsw<span class="unit">kHz</span></label>
+          <input type="number" id="fsw" value="400" step="1" min="10">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>电感电流纹波率 r<span class="unit">0.2~0.4</span></label>
+          <input type="number" id="rippleRatio" value="0.3" step="0.01" min="0.05" max="0.5">
+        </div>
+        <div class="field">
+          <label>输出纹波目标 ΔVout<span class="unit">mVpp</span></label>
+          <input type="number" id="vripple" value="50" step="1" min="1">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>MOSFET Rds(on)<span class="unit">mΩ</span></label>
+          <input type="number" id="rdsOn" value="10" step="0.1" min="0.1">
+        </div>
+        <div class="field">
+          <label>开关时间 tr+tf<span class="unit">ns</span></label>
+          <input type="number" id="swTime" value="20" step="1" min="1">
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label>续流二极管 Vf<span class="unit">V</span></label>
+          <input type="number" id="vfDiode" value="0.5" step="0.01" min="0">
+        </div>
+        <div class="field">
+          <label>电感 DCR<span class="unit">mΩ</span></label>
+          <input type="number" id="dcr" value="30" step="0.1" min="0.1">
+        </div>
+      </div>
+
+      <button class="btn btn-calc" onclick="calculate()">🔍 开始计算</button>
+      <button class="btn btn-reset" onclick="resetAll()">↺ 恢复默认</button>
+    </div>
+
+    <!-- ── RIGHT: Results ── -->
+    <div class="results" id="resultsContainer">
+      <div class="empty-state" id="emptyState">
+        <div class="icon">📐</div>
+        <p>输入参数后点击「开始计算」</p>
+        <p style="font-size:12px;margin-top:4px;">或者点击预设规格快速体验</p>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── Core Calculation Engine ──
+function calcBuck(params) {
+  const {
+    Vin, Vout, Iout, fsw,
+    rippleRatio, VrippleTarget,
+    RdsOn, swTimeNs, VfDiode, DCR
+  } = params;
+
+  const results = {};
+
+  // ── 1. Duty Cycle ──
+  // Ideal
+  const D_ideal = Vout / Vin;
+  // With losses (diode + MOSFET)
+  const D_real = (Vout + VfDiode) / (Vin - Iout * RdsOn / 1000 + VfDiode);
+
+  results.D_ideal = D_ideal;
+  results.D_real = D_real;
+  results.D = D_real; // use real for rest of calculations
+
+  // ── 2. Inductor ──
+  const deltaIL = rippleRatio * Iout;  // peak-to-peak ripple current
+  // L = (Vin - Vout) * D / (deltaIL * fsw)
+  const L_ideal = (Vin - Vout) * D_real / (deltaIL * fsw * 1000);  // H
+  const L_uH = L_ideal * 1e6;
+
+  const IL_peak = Iout + deltaIL / 2;
+  const IL_rms = Math.sqrt(Iout * Iout + deltaIL * deltaIL / 12);
+  const IL_valley = Iout - deltaIL / 2;
+
+  // Energy stored
+  const E_ind = 0.5 * L_ideal * IL_peak * IL_peak;  // J
+
+  results.deltaIL = deltaIL;
+  results.L_uH = L_uH;
+  results.L_ideal = L_ideal;
+  results.IL_peak = IL_peak;
+  results.IL_rms = IL_rms;
+  results.IL_valley = IL_valley;
+  results.E_ind = E_ind;
+
+  // CCM / DCM boundary
+  const Iout_crit = deltaIL / 2;  // boundary: valley hits zero
+  results.Iout_crit = Iout_crit;
+  results.mode = Iout > Iout_crit ? 'CCM' : 'DCM';
+
+  // ── 3. Output Capacitor ──
+  // Capacitive ripple: ΔV_cap = ΔIL / (8 * fsw * C)
+  // Target: allocate half of ripple budget to capacitive
+  const Vripple_cap = VrippleTarget / 1000 * 0.5;  // V
+  const C_min_cap = deltaIL / (8 * fsw * 1000 * Vripple_cap);  // F
+
+  // ESR requirement: allocate half budget to ESR ripple
+  const Vripple_esr = VrippleTarget / 1000 * 0.5;
+  const ESR_max = Vripple_esr / deltaIL;  // Ω
+
+  // Total output ripple with given C and ESR
+  const C_typical = C_min_cap * 1.5; // pick 1.5x min as typical
+  const ESR_typical = ESR_max * 0.7;  // pick 70% of max as typical
+  const Vripple_total = Math.sqrt(
+    Math.pow(deltaIL * ESR_typical, 2) +
+    Math.pow(deltaIL / (8 * fsw * 1000 * C_typical), 2)
+  );
+
+  results.C_min_cap = C_min_cap;
+  results.ESR_max = ESR_max;
+  results.C_typical = C_typical;
+  results.ESR_typical = ESR_typical;
+  results.Vripple_total = Vripple_total;
+
+  // ── 4. Input Capacitor ──
+  const Icin_rms = Iout * Math.sqrt(D_real * (1 - D_real));
+  // Assume 200mV input ripple, bulk cap
+  const VinRipple = 0.2;
+  const Cin_min = (Iout * D_real * (1 - D_real)) / (VinRipple * fsw * 1000);
+
+  results.Icin_rms = Icin_rms;
+  results.Cin_min = Cin_min;
+
+  // ── 5. MOSFET (High-Side Switch) ──
+  const Vds_max = Vin * 1.3;  // 30% margin
+  const Id_rms_hs = Iout * Math.sqrt(D_real);
+  const Pcond_hs = Id_rms_hs * Id_rms_hs * (RdsOn / 1000);  // W
+
+  // Switching loss (linear approximation)
+  const Psw_hs = 0.5 * Vin * Iout * (swTimeNs * 1e-9) * fsw * 1000;
+  const Ptotal_mos = Pcond_hs + Psw_hs;
+
+  results.Vds_max = Vds_max;
+  results.Id_rms_hs = Id_rms_hs;
+  results.Pcond_hs = Pcond_hs;
+  results.Psw_hs = Psw_hs;
+  results.Ptotal_mos = Ptotal_mos;
+
+  // ── 6. Diode (Low-Side) ──
+  const Vr_diode = Vin * 1.3;  // reverse voltage with margin
+  const If_avg = Iout * (1 - D_real);
+  const Pd_diode = If_avg * VfDiode;
+
+  results.Vr_diode = Vr_diode;
+  results.If_avg = If_avg;
+  results.Pd_diode = Pd_diode;
+
+  // ── 7. Inductor Loss ──
+  const PL_copper = IL_rms * IL_rms * (DCR / 1000);
+  // Core loss estimate (simplified Steinmetz for ferrite, assume ΔB ~ 0.1T)
+  const Pcore_est = 0.02 * Math.pow(fsw * 1000 / 100000, 1.3) * Math.pow(0.1, 2.4) * 5e-6 * 2000;
+  results.PL_copper = PL_copper;
+  results.Pcore_est = Pcore_est;
+  results.PL_total = PL_copper + Pcore_est;
+
+  // ── 8. Efficiency ──
+  const Pout = Vout * Iout;
+  const Ploss_total = Ptotal_mos + Pd_diode + results.PL_total + 0.05; // +50mW misc
+  const efficiency = Pout / (Pout + Ploss_total) * 100;
+  const Pin = Pout + Ploss_total;
+
+  results.Pout = Pout;
+  results.Ploss_total = Ploss_total;
+  results.efficiency = efficiency;
+  results.Pin = Pin;
+
+  // ── 9. Loop Compensation (Type III - Voltage Mode) ──
+  // LC double pole
+  const f_LC = 1 / (2 * Math.PI * Math.sqrt(L_ideal * C_typical));  // Hz
+  // ESR zero
+  const f_ESR = 1 / (2 * Math.PI * ESR_typical * C_typical);  // Hz
+  // Target crossover: fsw/10
+  const f_c = fsw * 1000 / 10;
+
+  results.f_LC = f_LC;
+  results.f_ESR = f_ESR;
+  results.f_c = f_c;
+
+  // Type III compensation (simplified)
+  // Assumptions: Vramp = 1V, use standard topology
+  // f_z1 = f_z2 = f_LC (cancel LC double pole)
+  // f_p1 = f_ESR (cancel ESR zero)
+  // f_p2 = fsw/2
+  const f_z1 = f_LC;
+  const f_z2 = f_LC;
+  const f_p1 = f_ESR;
+  const f_p2 = fsw * 1000 / 2;
+
+  // R1 (upper feedback divider) = 10kΩ (typical)
+  const R_fb_top = 10e3;
+  const R_fb_bot = R_fb_top * 0.8 / (Vout - 0.8);  // assuming 0.8V ref
+
+  // Simplified Type III values
+  // R3 = 1 / (2π * f_z1 * C1)  ... these are ballpark, real design needs iteration
+  const C_comp1 = 1e-9;  // 1nF start point
+  const R_comp2 = 1 / (2 * Math.PI * f_z1 * C_comp1);
+  const C_comp2 = 1 / (2 * Math.PI * f_p1 * R_comp2);
+  const R_comp3 = R_fb_top / 10;
+  const C_comp3 = 1 / (2 * Math.PI * f_p2 * R_comp3);
+
+  results.comp = {
+    R_fb_top, R_fb_bot,
+    f_z1, f_z2, f_p1, f_p2,
+    R_comp2, C_comp1, C_comp2,
+    R_comp3, C_comp3
+  };
+
+  // ── 10. Summary checklist ──
+  results.warnings = [];
+  if (D_real > 0.85) results.warnings.push('占空比偏高(>85%)，考虑降低 Vout 或提高 Vin');
+  if (D_real < 0.1) results.warnings.push('占空比偏低(<10%)，效率可能较差');
+  if (Iout < Iout_crit) results.warnings.push('轻载进入 DCM，环路特性会变化');
+  if (deltaIL / Iout > 0.5) results.warnings.push('纹波率 >0.5，磁芯损耗和输出纹波会增大');
+  if (f_LC > f_c) results.warnings.push('LC 双极点频率高于目标穿越频率，补偿困难');
+  if (!results.warnings.length) results.warnings.push('✅ 参数在合理范围内，可以继续详细设计');
+
+  results.timestamp = new Date().toLocaleString('zh-CN');
+
+  return results;
+}
+
+// ── Render ──
+function fmt(val, unit, decimals=2) {
+  if (val === undefined || val === null) return '—';
+  if (Math.abs(val) >= 1e6) return (val / 1e6).toFixed(decimals) + ' M' + unit;
+  if (Math.abs(val) >= 1e3 && unit === 'Hz') return (val / 1e3).toFixed(decimals) + ' k' + unit;
+  if (Math.abs(val) >= 1e3 && (unit === 'Ω' || unit === '')) return (val / 1e3).toFixed(decimals) + ' k' + unit;
+  if (Math.abs(val) >= 1 && Math.abs(val) < 1000) return val.toFixed(decimals) + ' ' + unit;
+  if (Math.abs(val) >= 1e-3 && Math.abs(val) < 1) return (val * 1e3).toFixed(decimals) + ' m' + unit;
+  if (Math.abs(val) >= 1e-6 && Math.abs(val) < 1e-3) return (val * 1e6).toFixed(decimals) + ' µ' + unit;
+  if (Math.abs(val) >= 1e-9 && Math.abs(val) < 1e-6) return (val * 1e9).toFixed(decimals) + ' n' + unit;
+  return val.toExponential(2) + ' ' + unit;
+}
+
+function render(r) {
+  const html = `
+    <!-- Card 1: Key Parameters -->
+    <div class="card">
+      <div class="card-header">📊 关键参数一览</div>
+      <div class="card-body">
+        <div class="result-grid">
+          <div class="result-item ${r.D > 0.6 ? 'warn' : 'good'}">
+            <div class="val">${(r.D * 100).toFixed(1)}%</div>
+            <div class="lbl">占空比 D</div>
+          </div>
+          <div class="result-item">
+            <div class="val">${fmt(r.L_uH, 'H')}</div>
+            <div class="lbl">电感量</div>
+          </div>
+          <div class="result-item">
+            <div class="val">${(r.deltaIL * 1000).toFixed(0)} mA</div>
+            <div class="lbl">电感纹波电流 ΔIL</div>
+          </div>
+          <div class="result-item">
+            <div class="val">${r.IL_peak.toFixed(2)} A</div>
+            <div class="lbl">电感峰值电流</div>
+          </div>
+          <div class="result-item">
+            <div class="val">${fmt(r.C_min_cap, 'F')}</div>
+            <div class="lbl">输出电容(最小值)</div>
+          </div>
+          <div class="result-item">
+            <div class="val">${fmt(r.ESR_max, 'Ω')}</div>
+            <div class="lbl">ESR 要求(最大值)</div>
+          </div>
+          <div class="result-item">
+            <div class="val">${r.efficiency.toFixed(1)}%</div>
+            <div class="lbl">估算效率</div>
+          </div>
+          <div class="result-item">
+            <div class="val">${r.mode}</div>
+            <div class="lbl">工作模式</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Inductor -->
+    <div class="card">
+      <div class="card-header">🔄 电感选型</div>
+      <div class="card-body">
+        <div class="detail-row"><span class="key">推荐电感量</span><span class="val-detail">${fmt(r.L_uH, 'H')}</span></div>
+        <div class="detail-row"><span class="key">纹波电流 ΔIL (p-p)</span><span class="val-detail">${(r.deltaIL * 1000).toFixed(0)} mA (${(r.deltaIL / (r.Pout / (r.Vout || 1) + 0.001) * 100).toFixed(1)}% of Iout)</span></div>
+        <div class="detail-row"><span class="key">峰值电流 IL_peak</span><span class="val-detail">${r.IL_peak.toFixed(2)} A</span></div>
+        <div class="detail-row"><span class="key">谷值电流 IL_valley</span><span class="val-detail">${r.IL_valley.toFixed(2)} A</span></div>
+        <div class="detail-row"><span class="key">RMS 电流 IL_rms</span><span class="val-detail">${r.IL_rms.toFixed(2)} A</span></div>
+        <div class="detail-row"><span class="key">储能</span><span class="val-detail">${(r.E_ind * 1e6).toFixed(1)} µJ</span></div>
+        <div class="detail-row"><span class="key">DCM 临界负载</span><span class="val-detail">${(r.Iout_crit * 1000).toFixed(0)} mA</span></div>
+        <div class="detail-row"><span class="key">铜损</span><span class="val-detail">${(r.PL_copper * 1000).toFixed(0)} mW</span></div>
+        <div class="callout">
+          💡 选型建议：感量不小于计算值的 80%，饱和电流 > ${r.IL_peak.toFixed(1)}A，温升电流 > ${r.IL_rms.toFixed(1)}A
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Output Capacitor -->
+    <div class="card">
+      <div class="card-header">🔋 输出电容选型</div>
+      <div class="card-body">
+        <div class="detail-row"><span class="key">容性分量需求 C_min</span><span class="val-detail">${fmt(r.C_min_cap, 'F')}</span></div>
+        <div class="detail-row"><span class="key">ESR 最大允许值</span><span class="val-detail">${fmt(r.ESR_max, 'Ω')}</span></div>
+        <div class="detail-row"><span class="key">推荐容值 (1.5x 裕量)</span><span class="val-detail">${fmt(r.C_typical, 'F')}</span></div>
+        <div class="detail-row"><span class="key">推荐 ESR</span><span class="val-detail">${fmt(r.ESR_typical, 'Ω')}</span></div>
+        <div class="detail-row"><span class="key">预估总纹波</span><span class="val-detail">${(r.Vripple_total * 1000).toFixed(1)} mVpp</span></div>
+        <div class="callout">
+          💡 建议 MLCC 并联电解电容：MLCC 处理高频纹波（注意 DC 偏置降容！），电解提供大容量。并联后总 ESR 降低。
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 4: Power Devices -->
+    <div class="card">
+      <div class="card-header">⚡ 功率器件选型</div>
+      <div class="card-body">
+        <div style="font-weight:600; font-size:13px; margin-bottom:8px; color: var(--orange);">高压侧 MOSFET</div>
+        <div class="detail-row"><span class="key">Vds 耐压 (30% 裕量)</span><span class="val-detail">≥ ${r.Vds_max.toFixed(1)} V</span></div>
+        <div class="detail-row"><span class="key">RMS 电流</span><span class="val-detail">${r.Id_rms_hs.toFixed(2)} A</span></div>
+        <div class="detail-row"><span class="key">导通损耗</span><span class="val-detail">${(r.Pcond_hs * 1000).toFixed(0)} mW</span></div>
+        <div class="detail-row"><span class="key">开关损耗</span><span class="val-detail">${(r.Psw_hs * 1000).toFixed(0)} mW</span></div>
+        <div class="detail-row"><span class="key">总损耗</span><span class="val-detail">${(r.Ptotal_mos * 1000).toFixed(0)} mW</span></div>
+
+        <div style="font-weight:600; font-size:13px; margin: 14px 0 8px; color: var(--orange);">续流二极管</div>
+        <div class="detail-row"><span class="key">反向耐压 (30% 裕量)</span><span class="val-detail">≥ ${r.Vr_diode.toFixed(1)} V</span></div>
+        <div class="detail-row"><span class="key">平均电流</span><span class="val-detail">${r.If_avg.toFixed(2)} A</span></div>
+        <div class="detail-row"><span class="key">导通损耗</span><span class="val-detail">${(r.Pd_diode * 1000).toFixed(0)} mW</span></div>
+        <div class="callout">
+          💡 ${r.Pd_diode > 0.5 ? '二极管损耗较大(' + (r.Pd_diode * 1000).toFixed(0) + 'mW)，大电流应用建议用同步整流替代' : '二极管损耗在可接受范围'}
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 5: Compensation -->
+    <div class="card">
+      <div class="card-header">🎯 环路补偿 (Type III — 电压模式)</div>
+      <div class="card-body">
+        <div class="detail-row"><span class="key">LC 双极点频率 f_LC</span><span class="val-detail">${fmt(r.f_LC, 'Hz')}</span></div>
+        <div class="detail-row"><span class="key">ESR 零点频率 f_ESR</span><span class="val-detail">${fmt(r.f_ESR, 'Hz')}</span></div>
+        <div class="detail-row"><span class="key">目标穿越频率 f_c</span><span class="val-detail">${fmt(r.f_c, 'Hz')} (fsw/10)</span></div>
+        <div class="detail-row"><span class="key">补偿零点 f_z1 = f_z2</span><span class="val-detail">${fmt(r.comp.f_z1, 'Hz')}</span></div>
+        <div class="detail-row"><span class="key">补偿极点 f_p1 (抵消 ESR 零点)</span><span class="val-detail">${fmt(r.comp.f_p1, 'Hz')}</span></div>
+        <div class="detail-row"><span class="key">补偿极点 f_p2</span><span class="val-detail">${fmt(r.comp.f_p2, 'Hz')}</span></div>
+        <div style="margin-top:10px; padding:10px; background:var(--bg); border-radius:6px; font-size:12px; color:var(--text2);">
+          <div>参考补偿网络值 (需仿真验证)：</div>
+          <div style="margin-top:4px;">R_comp = ${fmt(r.comp.R_comp2, 'Ω')} &nbsp;|&nbsp; C1 = ${fmt(r.comp.C_comp1, 'F')} &nbsp;|&nbsp; C2 = ${fmt(r.comp.C_comp2, 'F')}</div>
+          <div>R_fb_top = ${fmt(r.comp.R_fb_top, 'Ω')} &nbsp;|&nbsp; R_fb_bot = ${fmt(r.comp.R_fb_bot, 'Ω')}</div>
+        </div>
+        <div class="callout" style="margin-top:8px;">
+          ⚠️ 补偿网络值为简化估算，实机务必用环路分析仪或注入法实测波特图验证。建议在 LTspice 中建模仿真确认相位裕度。
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 6: Efficiency Breakdown -->
+    <div class="card">
+      <div class="card-header">📈 效率与损耗分布</div>
+      <div class="card-body">
+        <div class="detail-row"><span class="key">输出功率 Pout</span><span class="val-detail">${r.Pout.toFixed(2)} W</span></div>
+        <div class="detail-row"><span class="key">MOSFET 损耗</span><span class="val-detail">${(r.Ptotal_mos * 1000).toFixed(0)} mW (${(r.Ptotal_mos / r.Ploss_total * 100).toFixed(0)}%)</span></div>
+        <div class="detail-row"><span class="key">二极管损耗</span><span class="val-detail">${(r.Pd_diode * 1000).toFixed(0)} mW (${(r.Pd_diode / r.Ploss_total * 100).toFixed(0)}%)</span></div>
+        <div class="detail-row"><span class="key">电感损耗</span><span class="val-detail">${(r.PL_total * 1000).toFixed(0)} mW (${(r.PL_total / r.Ploss_total * 100).toFixed(0)}%)</span></div>
+        <div class="detail-row"><span class="key">总损耗</span><span class="val-detail">${(r.Ploss_total * 1000).toFixed(0)} mW</span></div>
+        <div class="detail-row"><span class="key">输入功率 Pin</span><span class="val-detail">${r.Pin.toFixed(2)} W</span></div>
+        <div class="detail-row" style="font-size:15px; font-weight:700; color:var(--green);">
+          <span>估算效率 η</span>
+          <span>${r.efficiency.toFixed(1)}%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Warnings -->
+    <div class="card" style="border-color: ${r.warnings.length === 1 && r.warnings[0].startsWith('✅') ? 'var(--green)' : 'var(--yellow)'};">
+      <div class="card-header" style="color: ${r.warnings.length === 1 && r.warnings[0].startsWith('✅') ? 'var(--green)' : 'var(--yellow)'};">⚠️ 设计核查</div>
+      <div class="card-body">
+        ${r.warnings.map(w => `<div style="font-size:13px; padding:4px 0;">${w}</div>`).join('')}
+      </div>
+    </div>
+
+    <div style="text-align:center; color:var(--text2); font-size:11px; padding:8px;">
+      计算时间：${r.timestamp} &nbsp;|&nbsp; 仅供设计参考，实际值以实测为准
+    </div>
+  `;
+
+  document.getElementById('resultsContainer').innerHTML = html;
+  document.getElementById('emptyState')?.remove();
+}
+
+// ── Read Inputs ──
+function readInputs() {
+  const get = (id) => {
+    const el = document.getElementById(id);
+    const v = parseFloat(el.value);
+    if (isNaN(v) || v <= 0) {
+      el.classList.add('error');
+      return NaN;
+    }
+    el.classList.remove('error');
+    return v;
+  };
+
+  return {
+    Vin: get('vin'),
+    Vout: get('vout'),
+    Iout: get('iout'),
+    fsw: get('fsw'),
+    rippleRatio: get('rippleRatio'),
+    VrippleTarget: get('vripple'),
+    RdsOn: get('rdsOn'),
+    swTimeNs: get('swTime'),
+    VfDiode: get('vfDiode'),
+    DCR: get('dcr'),
+  };
+}
+
+function validate(params) {
+  const errors = [];
+  if (isNaN(params.Vin)) errors.push('输入电压 Vin');
+  if (isNaN(params.Vout)) errors.push('输出电压 Vout');
+  if (isNaN(params.Iout)) errors.push('输出电流 Iout');
+  if (isNaN(params.fsw)) errors.push('开关频率 fsw');
+  if (isNaN(params.rippleRatio)) errors.push('纹波率');
+  if (isNaN(params.VrippleTarget)) errors.push('纹波目标');
+  if (params.Vout >= params.Vin) errors.push('Vout 必须 < Vin (这是 Buck 电路)');
+  return errors;
+}
+
+function calculate() {
+  const params = readInputs();
+  const errors = validate(params);
+
+  if (errors.length > 0) {
+    alert('请修正以下问题：\n' + errors.map(e => '• ' + e).join('\n'));
+    return;
+  }
+
+  const results = calcBuck(params);
+  render(results);
+
+  // Scroll to results on mobile
+  document.getElementById('resultsContainer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetAll() {
+  document.getElementById('vin').value = '24';
+  document.getElementById('vout').value = '5';
+  document.getElementById('iout').value = '3';
+  document.getElementById('fsw').value = '400';
+  document.getElementById('rippleRatio').value = '0.3';
+  document.getElementById('vripple').value = '50';
+  document.getElementById('rdsOn').value = '10';
+  document.getElementById('swTime').value = '20';
+  document.getElementById('vfDiode').value = '0.5';
+  document.getElementById('dcr').value = '30';
+
+  // Clear errors
+  document.querySelectorAll('.error').forEach(el => el.classList.remove('error'));
+
+  // Clear results
+  document.getElementById('resultsContainer').innerHTML = `
+    <div class="empty-state" id="emptyState">
+      <div class="icon">📐</div>
+      <p>输入参数后点击「开始计算」</p>
+      <p style="font-size:12px;margin-top:4px;">或者点击预设规格快速体验</p>
+    </div>
+  `;
+}
+
+function loadPreset(type) {
+  const presets = {
+    '12v5v2a':  { vin: 12, vout: 5,  iout: 2, fsw: 500, rr: 0.3, vrip: 50, rds: 15, swt: 15, vf: 0.45, dcr: 25 },
+    '24v12v3a': { vin: 24, vout: 12, iout: 3, fsw: 400, rr: 0.3, vrip: 80, rds: 10, swt: 20, vf: 0.5,  dcr: 30 },
+    '48v5v5a':  { vin: 48, vout: 5,  iout: 5, fsw: 300, rr: 0.35, vrip: 50, rds: 8, swt: 25, vf: 0.55, dcr: 20 },
+    '28v3v3_1a':{ vin: 28, vout: 3.3, iout: 1, fsw: 600, rr: 0.25, vrip: 30, rds: 20, swt: 10, vf: 0.4,  dcr: 50 },
+  };
+
+  const p = presets[type];
+  if (!p) return;
+
+  document.getElementById('vin').value = p.vin;
+  document.getElementById('vout').value = p.vout;
+  document.getElementById('iout').value = p.iout;
+  document.getElementById('fsw').value = p.fsw;
+  document.getElementById('rippleRatio').value = p.rr;
+  document.getElementById('vripple').value = p.vrip;
+  document.getElementById('rdsOn').value = p.rds;
+  document.getElementById('swTime').value = p.swt;
+  document.getElementById('vfDiode').value = p.vf;
+  document.getElementById('dcr').value = p.dcr;
+
+  calculate();
+}
+
+// ── Keyboard shortcut ──
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 'Enter') {
+    e.preventDefault();
+    calculate();
+  }
+});
+
+// ── Auto-calc on load ──
+window.addEventListener('DOMContentLoaded', () => {
+  // Preload with default values
+  calculate();
+});
+</script>
+<div style="text-align:center; padding:16px; color:#64748b; font-size:11px; border-top:1px solid #334155; margin-top:20px;">
+  Made for power electronics engineers · <a href="https://github.com/你的用户名/buck-calculator" style="color:#38bdf8; text-decoration:none;">GitHub</a>
+</div>
+</body>
+</html>
